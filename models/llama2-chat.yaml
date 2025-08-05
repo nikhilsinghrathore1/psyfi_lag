@@ -1,0 +1,16 @@
+name: llama-2-7b-chat
+backend: llama
+parameters:
+  model: llama-2-7b-chat.Q4_0.gguf
+context_size: 2048
+threads: 4
+f16: true
+template:
+  chat: |
+    <s>[INST] <<SYS>>
+    You are a helpful, respectful and honest assistant.
+    <</SYS>>
+    
+    {{.Input}} [/INST]
+  completion: |
+    {{.Input}}

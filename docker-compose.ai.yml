@@ -1,0 +1,108 @@
+version: '3.8'
+
+services:
+  # LocalAI Service
+  localai:
+    build:
+      context: .
+      dockerfile: docker/localai.Dockerfile
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./models:/models
+      - localai_data:/tmp/localai
+    environment:
+      - THREADS=4
+      - CONTEXT_SIZE=1024
+      - MODELS_PATH=/models
+      - DEBUG=true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/readiness"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+
+  # Ollama Service
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Xnode Service
+  xnode:
+    build:
+      context: .
+      dockerfile: docker/xnode.Dockerfile
+    ports:
+      - "9000:9000"
+    volumes:
+      - ./xnode/models:/app/models
+      - ./xnode/logs:/app/logs
+    environment:
+      - NODE_ENV=production
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Redis for caching
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # AI Gateway Backend
+  ai-gateway:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+      - LOCALAI_URL=http://localai:8080
+      - OLLAMA_URL=http://ollama:11434
+      - XNODES_URL=http://xnode:9000
+      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=${DATABASE_URL}
+    depends_on:
+      localai:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+      xnode:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend/logs:/app/logs
+    restart: unless-stopped
+
+volumes:
+  localai_data:
+  ollama_data:
+  redis_data:

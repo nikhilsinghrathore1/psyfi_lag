@@ -1,0 +1,7 @@
+name: stable-diffusion-xl
+backend: diffusers
+parameters:
+  model: stabilityai/stable-diffusion-xl-base-1.0
+  scheduler: DPMSolverMultistepScheduler
+cuda: true
+f16: true

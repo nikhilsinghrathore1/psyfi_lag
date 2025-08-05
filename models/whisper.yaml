@@ -1,0 +1,6 @@
+name: whisper-large
+backend: whisper
+parameters:
+  model: whisper-large-v3
+  language: auto
+threads: 4
